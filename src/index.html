@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wealth Transfer Japan</title>
+  <style>
+    :root {
+      --bg: #02060b;
+      --panel: rgba(8, 16, 25, 0.82);
+      --line: rgba(255, 255, 255, 0.12);
+      --text: #f3fbff;
+      --muted: #94abc0;
+      --gold: #ffd25f;
+      --gold-soft: #ffb347;
+      --cyan: #59e6ff;
+      --blue: #1b91ff;
+      --rose: #ff638d;
+      --danger: #ff5b5b;
+      --good: #8ff7a7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 16% 18%, rgba(255, 210, 95, 0.12), transparent 24%),
+        radial-gradient(circle at 84% 14%, rgba(89, 230, 255, 0.12), transparent 22%),
+        radial-gradient(circle at 50% 110%, rgba(255, 99, 141, 0.12), transparent 36%),
+        #000;
+      color: var(--text);
+      font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at center, black 30%, transparent 100%);
+      opacity: 0.34;
+      pointer-events: none;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100vw - 32px, 430px);
+      height: min(100vh - 32px, 764px);
+      aspect-ratio: 9 / 16;
+      overflow: hidden;
+      border-radius: 30px;
+      background:
+        linear-gradient(180deg, rgba(16, 28, 42, 0.92), rgba(1, 7, 13, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 0 80px rgba(0, 0, 0, 0.58),
+        0 0 30px rgba(89, 230, 255, 0.08),
+        inset 0 0 60px rgba(89, 230, 255, 0.05);
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .scanlines,
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      background: linear-gradient(to bottom, rgba(255,255,255,0.03), transparent 3px);
+      background-size: 100% 5px;
+      opacity: 0.12;
+      mix-blend-mode: screen;
+    }
+
+    .vignette {
+      background: radial-gradient(circle at center, transparent 42%, rgba(0,0,0,0.55) 100%);
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      padding: 18px 16px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 12px;
+      pointer-events: none;
+      transition: opacity 0.5s ease, filter 0.5s ease;
+    }
+
+    .hud.message-focus {
+      opacity: 0.42;
+      filter: blur(1px);
+    }
+
+    .topline,
+    .stats,
+    .legend,
+    .event-log {
+      pointer-events: auto;
+    }
+
+    .topline {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 10px;
+    }
+
+    .title {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.02rem, 3vw, 1.3rem);
+      line-height: 1;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      text-shadow: 0 0 16px rgba(89, 230, 255, 0.28);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .headline-box {
+      padding: 6px 8px 7px;
+      width: 88px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--line);
+      text-align: right;
+      backdrop-filter: blur(10px);
+      align-self: start;
+    }
+
+    .headline-box .label {
+      display: block;
+      color: var(--muted);
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .headline-box .value {
+      display: block;
+      margin-top: 2px;
+      color: var(--gold);
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      align-items: start;
+    }
+
+    .stat {
+      padding: 5px 6px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      min-height: 0;
+      align-self: start;
+    }
+
+    .stat .label {
+      color: var(--muted);
+      font-size: 0.5rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .stat .value {
+      margin-top: 3px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1.05;
+    }
+
+    .stat .sub {
+      margin-top: 2px;
+      font-size: 0.52rem;
+      color: #c9d8e5;
+      line-height: 1.1;
+    }
+
+    .legend {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: -4px;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .event-log {
+      min-height: 64px;
+      padding: 10px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(4, 10, 17, 0.74);
+      backdrop-filter: blur(12px);
+      margin-bottom: 40px;
+    }
+
+    .ending-message {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      top: 50%;
+      padding: 16px 18px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(180deg, rgba(7, 14, 23, 0.9), rgba(7, 14, 23, 0.72));
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.28), inset 0 0 24px rgba(91, 230, 255, 0.08);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      transform: translateY(calc(-50% + 18px)) scale(0.98);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      pointer-events: none;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .ending-message.visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .ending-message .body {
+      font-size: 1.08rem;
+      line-height: 1.45;
+      font-weight: 700;
+      color: #f6fbff;
+      text-shadow: 0 0 16px rgba(89, 230, 255, 0.2);
+    }
+
+    .ending-message .body-line {
+      display: block;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .ending-message.visible .body-line:nth-child(1) {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.1s;
+    }
+
+    .ending-message.visible .body-line:nth-child(2) {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.26s;
+    }
+
+    .message-glow {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(91, 230, 255, 0.16), transparent 42%),
+        radial-gradient(circle at 50% 68%, rgba(255, 99, 141, 0.12), transparent 36%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .message-glow.visible {
+      opacity: 1;
+    }
+
+    .event-log h2 {
+      margin: 0 0 8px;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .log-items {
+      display: grid;
+      gap: 4px;
+    }
+
+    .log-item {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.72rem;
+      line-height: 1.25;
+      color: #e6f5ff;
+    }
+
+    .log-item .time {
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-item .tax {
+      color: #ff9f9f;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 420px) {
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .stage {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+      }
+
+      .shell {
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <main class="stage">
+      <canvas id="scene" width="430" height="764"></canvas>
+      <div class="scanlines"></div>
+      <div class="vignette"></div>
+      <div class="message-glow" id="messageGlow"></div>
+
+      <div class="hud">
+        <section class="topline">
+          <div class="title">
+            <div class="eyebrow">Public-Data Based Model</div>
+            <h1>WEALTH TRANSFER JAPAN</h1>
+          </div>
+          <div class="headline-box">
+            <span class="label">Dormant</span>
+            <span class="value" id="headlineDormant">1000兆円</span>
+          </div>
+        </section>
+
+        <div class="legend">
+          <span><i class="swatch" style="color: var(--gold); background: var(--gold);"></i> 眠る資産</span>
+          <span><i class="swatch" style="color: var(--cyan); background: var(--cyan);"></i> 相続人へ流入</span>
+          <span><i class="swatch" style="color: var(--rose); background: var(--rose);"></i> 税で消失</span>
+        </div>
+
+        <section class="stats">
+          <article class="stat">
+            <div class="label">Initial Pool</div>
+            <div class="value" id="initialPool">1000兆円</div>
+            <div class="sub">統計をもとにした仮想額</div>
+          </article>
+          <article class="stat">
+            <div class="label">Transferred</div>
+            <div class="value" id="transferredValue">0兆円</div>
+            <div class="sub">相続人へ流入</div>
+          </article>
+          <article class="stat">
+            <div class="label">Tax Drag</div>
+            <div class="value" id="taxValue">0兆円</div>
+            <div class="sub">税統計ベースの表現</div>
+          </article>
+          <article class="stat">
+            <div class="label">Events</div>
+            <div class="value" id="eventCount">0件</div>
+            <div class="sub">相続発生数</div>
+          </article>
+        </section>
+
+        <section class="event-log">
+          <h2>Event Feed</h2>
+          <div class="log-items" id="logItems"></div>
+        </section>
+      </div>
+
+      <section class="ending-message" id="endingMessage" aria-hidden="true">
+        <div class="body">
+          <span class="body-line">眠っていたお金は、</span>
+          <span class="body-line">相続で家族と税へ流れ出す。</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const ui = {
+      headlineDormant: document.getElementById("headlineDormant"),
+      initialPool: document.getElementById("initialPool"),
+      transferredValue: document.getElementById("transferredValue"),
+      taxValue: document.getElementById("taxValue"),
+      eventCount: document.getElementById("eventCount"),
+      logItems: document.getElementById("logItems"),
+      endingMessage: document.getElementById("endingMessage"),
+      hud: document.querySelector(".hud"),
+      messageGlow: document.getElementById("messageGlow")
+    };
+
+    const designWidth = 430;
+    const designHeight = 764;
+    const flowScaleY = 0.64;
+    const flowCenterY = 430;
+    const flowOffsetY = -34;
+
+    const state = {
+      initialPool: 1000,
+      dormant: 1000,
+      transferred: 0,
+      tax: 0,
+      events: 0,
+      emittedHouseholds: new Set(),
+      elapsed: 0,
+      cycleDuration: 20,
+      messageStartAt: 10.5,
+      eventStopAt: 12.1,
+      nextEventAt: 0.35,
+      displayDormant: 1000,
+      displayTransferred: 0,
+      displayTax: 0,
+      taxSinkGrowth: 0,
+      taxSinkPulse: 0,
+      nodeParticles: {},
+      particles: [],
+      ripples: [],
+      bursts: [],
+      logs: []
+    };
+
+    const households = [
+      { id: "household-rural", label: "地方の戸建て世帯", ratio: 0.17, intensity: 0.88, x: 86, y: 174 },
+      { id: "household-suburban", label: "郊外の現金保有世帯", ratio: 0.14, intensity: 0.76, x: 108, y: 292 },
+      { id: "household-owner", label: "中小企業オーナー世帯", ratio: 0.22, intensity: 1.18, x: 88, y: 408 },
+      { id: "household-urban", label: "都市の高齢夫婦世帯", ratio: 0.19, intensity: 0.94, x: 110, y: 526 },
+      { id: "household-land", label: "地主・資産家世帯", ratio: 0.28, intensity: 1.36, x: 84, y: 640 }
+    ];
+
+    const heirs = [
+      { id: "heir-spouse", label: "配偶者", weight: 0.34, x: 332, y: 166, color: "#5be7ff" },
+      { id: "heir-child", label: "長男・長女", weight: 0.26, x: 338, y: 278, color: "#74c5ff" },
+      { id: "heir-siblings", label: "兄弟姉妹", weight: 0.12, x: 330, y: 390, color: "#9de2ff" },
+      { id: "heir-future", label: "次世代の消費・投資", weight: 0.28, x: 334, y: 506, color: "#8ff7a7" }
+    ];
+
+    const taxSink = { id: "tax-sink", label: "税・手続き", x: 216, y: 684, color: "#ff638d" };
+    const eventGate = { x: 216, y: 360 };
+
+    function resizeCanvas() {
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = designWidth * ratio;
+      canvas.height = designHeight * ratio;
+      canvas.style.width = designWidth + "px";
+      canvas.style.height = designHeight + "px";
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function formatTrillion(value) {
+      return `${value.toFixed(value >= 100 ? 0 : 1)}兆円`;
+    }
+
+    function lerp(current, target, factor) {
+      return current + (target - current) * factor;
+    }
+
+    function randomBetween(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function choiceWeighted(items, key) {
+      const total = items.reduce((sum, item) => sum + item[key], 0);
+      let cursor = Math.random() * total;
+      for (const item of items) {
+        cursor -= item[key];
+        if (cursor <= 0) return item;
+      }
+      return items[items.length - 1];
+    }
+
+    function addLog(entry) {
+      state.logs = [entry];
+      ui.logItems.innerHTML = state.logs.map((item) => `
+        <div class="log-item">
+          <span class="time">${item.time}</span>
+          <span>${item.label}</span>
+          <span class="tax">${item.tax}</span>
+        </div>
+      `).join("");
+    }
+
+    function createStoredParticle(color, radiusScale = 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const radial = Math.sqrt(Math.random()) * 0.72 * radiusScale;
+      return {
+        angle,
+        radial,
+        size: randomBetween(1.2, 2.7),
+        alpha: randomBetween(0.35, 0.85),
+        twinkle: randomBetween(0.7, 1.4),
+        drift: randomBetween(-0.35, 0.35),
+        color
+      };
+    }
+
+    function initializeNodeParticles() {
+      state.nodeParticles = {};
+      for (const household of households) {
+        const count = Math.round(34 + household.ratio * 78);
+        state.nodeParticles[household.id] = Array.from({ length: count }, () => createStoredParticle("#ffd25f", 0.92));
+      }
+      for (const heir of heirs) {
+        state.nodeParticles[heir.id] = [];
+      }
+      state.nodeParticles[taxSink.id] = [];
+    }
+
+    function extractStoredParticles(nodeId, count, fallbackColor) {
+      const pool = state.nodeParticles[nodeId] || [];
+      if (pool.length === 0) {
+        return Array.from({ length: count }, () => createStoredParticle(fallbackColor, 0.88));
+      }
+      return pool.splice(0, Math.min(count, pool.length));
+    }
+
+    function depositStoredParticle(nodeId, color) {
+      if (!state.nodeParticles[nodeId]) {
+        state.nodeParticles[nodeId] = [];
+      }
+      const caps = {
+        "heir-spouse": 90,
+        "heir-child": 84,
+        "heir-siblings": 68,
+        "heir-future": 96,
+        "tax-sink": 102
+      };
+      const cap = caps[nodeId] ?? 24;
+      const bucket = state.nodeParticles[nodeId];
+      if (bucket.length >= cap) {
+        bucket.shift();
+      }
+      bucket.push(createStoredParticle(color, 0.88));
+    }
+
+    function updateStoredParticles(dt) {
+      for (const particles of Object.values(state.nodeParticles)) {
+        for (const particle of particles) {
+          particle.angle += dt * particle.twinkle * 0.75;
+          particle.radial = Math.max(0.08, Math.min(0.82, particle.radial + particle.drift * dt * 0.08));
+        }
+      }
+    }
+
+    function createParticleFlow(from, via, to, amount, color, kind, options = {}) {
+      const count = options.particles?.length ?? Math.max(10, Math.round(amount * 1.8));
+      const extractedParticles = options.particles ?? Array.from({ length: count }, () => createStoredParticle(color, 0.88));
+      for (let i = 0; i < extractedParticles.length; i += 1) {
+        const seed = extractedParticles[i];
+        state.particles.push({
+          kind,
+          amount,
+          t: Math.random() * 0.15,
+          speed: randomBetween(0.35, 0.8),
+          size: seed.size + (kind === "tax" ? 0.8 : 0.25),
+          alpha: Math.min(0.95, seed.alpha + 0.15),
+          color,
+          from: { ...from },
+          via: { ...via },
+          to: { ...to },
+          drift: randomBetween(-18, 18),
+          destinationId: options.destinationId ?? null
+        });
+      }
+
+      state.bursts.push({
+        x: from.x,
+        y: from.y,
+        r: 12,
+        alpha: 1,
+        color
+      });
+
+      state.ripples.push({
+        x: to.x,
+        y: to.y,
+        r: 10,
+        alpha: 0.7,
+        color
+      });
+    }
+
+    function triggerEvent() {
+      const availableHouseholds = households.filter((household) => !state.emittedHouseholds.has(household.id));
+      if (availableHouseholds.length === 0) {
+        state.nextEventAt = Number.POSITIVE_INFINITY;
+        return;
+      }
+      const source = choiceWeighted(availableHouseholds, "intensity");
+      const isLastSource = availableHouseholds.length === 1;
+      const plannedAmount = state.initialPool * source.ratio;
+      const amount = isLastSource ? state.dormant : Math.min(state.dormant, plannedAmount);
+      const taxRate = Math.min(0.34, 0.08 + amount / 220);
+      const taxAmount = amount * taxRate;
+      const transferable = amount - taxAmount;
+
+      state.dormant -= amount;
+      state.tax += taxAmount;
+      state.transferred += transferable;
+      state.events += 1;
+      state.emittedHouseholds.add(source.id);
+
+      const outgoingParticleCount = Math.max(34, Math.round(amount * 2.7));
+      const outgoingSeeds = extractStoredParticles(source.id, outgoingParticleCount, "#ffd25f");
+
+      for (const heir of heirs) {
+        const share = transferable * heir.weight;
+        const shareCount = Math.max(2, Math.round(outgoingSeeds.length * heir.weight));
+        const heirSeeds = outgoingSeeds.splice(0, shareCount);
+        createParticleFlow(
+          source,
+          eventGate,
+          heir,
+          share,
+          heir.color,
+          "heir",
+          {
+            particles: heirSeeds,
+            destinationId: heir.id
+          }
+        );
+      }
+
+      const taxSeeds = outgoingSeeds.length > 0 ? outgoingSeeds : extractStoredParticles(source.id, Math.max(4, Math.round(outgoingParticleCount * 0.16)), "#ff638d");
+      createParticleFlow(
+        source,
+        { x: eventGate.x, y: eventGate.y + 34 },
+        taxSink,
+        taxAmount,
+        taxSink.color,
+        "tax",
+        {
+          particles: taxSeeds,
+          destinationId: taxSink.id
+        }
+      );
+
+      addLog({
+        time: `${String(state.events).padStart(2, "0")}件目`,
+        label: `${source.label}から ${formatTrillion(amount)} が移動`,
+        tax: `税 ${formatTrillion(taxAmount)}`
+      });
+
+      const candidate = state.elapsed + randomBetween(1.3, 1.9);
+      state.nextEventAt = candidate <= state.eventStopAt ? candidate : Number.POSITIVE_INFINITY;
+    }
+
+    function drawBackgroundGrid(time) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(91, 230, 255, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = 18; x < designWidth; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x + Math.sin(time * 0.0005 + x) * 1.5, 0);
+        ctx.lineTo(x + Math.sin(time * 0.0005 + x) * 1.5, designHeight);
+        ctx.stroke();
+      }
+      for (let y = 24; y < designHeight; y += 34) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + Math.cos(time * 0.00045 + y) * 1.5);
+        ctx.lineTo(designWidth, y + Math.cos(time * 0.00045 + y) * 1.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function withFlowTransform(drawFn) {
+      ctx.save();
+      ctx.translate(0, flowCenterY + flowOffsetY);
+      ctx.scale(1, flowScaleY);
+      ctx.translate(0, -flowCenterY);
+      drawFn();
+      ctx.restore();
+    }
+
+    function drawLaneLabels() {
+      const labelStyle = [
+        { x: 36, y: 74, title: "眠る資産", sub: "高齢世帯に滞留", color: "#ffd25f", width: 120 },
+        { x: 162, y: 74, title: "相続イベント", sub: "一気に流動化", color: "#5be7ff", width: 108 },
+        { x: 284, y: 74, title: "相続人", sub: "次世代へ移転", color: "#74c5ff", width: 106 }
+      ];
+
+      for (const box of labelStyle) {
+        ctx.save();
+        ctx.fillStyle = "rgba(6, 12, 20, 0.72)";
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        roundRect(ctx, box.x, box.y, box.width, 44, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = box.color;
+        ctx.font = "700 14px sans-serif";
+        ctx.fillText(box.title, box.x + 12, box.y + 17);
+        ctx.fillStyle = "#adc6d8";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(box.sub, box.x + 12, box.y + 33);
+        ctx.restore();
+      }
+    }
+
+    function roundRect(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.arcTo(x + width, y, x + width, y + height, radius);
+      context.arcTo(x + width, y + height, x, y + height, radius);
+      context.arcTo(x, y + height, x, y, radius);
+      context.arcTo(x, y, x + width, y, radius);
+      context.closePath();
+    }
+
+    function drawNodes(time) {
+      for (const household of households) {
+        drawNode(household.id, household.x, household.y, 42, "#ffd25f", household.label, `${Math.round(household.ratio * 100)}%`, time);
+      }
+
+      drawNode("event-gate", eventGate.x, eventGate.y, 48, "#5be7ff", "相続発生", "trigger", time, true);
+
+      for (const heir of heirs) {
+        drawNode(heir.id, heir.x, heir.y, 38, heir.color, heir.label, `${Math.round(heir.weight * 100)}%`, time);
+      }
+
+      const taxRadius = 56 + state.taxSinkGrowth + Math.sin(time * 0.01) * state.taxSinkPulse;
+      drawNode(taxSink.id, taxSink.x, taxSink.y, taxRadius, "#ff638d", taxSink.label, "drain", time, true);
+    }
+
+    function drawNode(nodeId, x, y, radius, color, label, subLabel, time, pulse = false) {
+      ctx.save();
+
+      const glowRadius = radius + (pulse ? Math.sin(time * 0.004 + x) * 4 : 0);
+
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(255,255,255,0.03)";
+      ctx.arc(x, y, glowRadius + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.26;
+      ctx.lineWidth = 2;
+      ctx.arc(x, y, glowRadius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(6, 10, 18, 0.95)";
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = color;
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.stroke();
+
+      const storedParticles = state.nodeParticles[nodeId] || [];
+      const innerRadius = Math.max(8, radius - 10);
+      for (let i = 0; i < storedParticles.length; i += 1) {
+        const particle = storedParticles[i];
+        const px = x + Math.cos(particle.angle + time * 0.0003) * innerRadius * particle.radial;
+        const py = y + Math.sin(particle.angle + time * 0.00035) * innerRadius * particle.radial;
+        ctx.save();
+        ctx.globalAlpha = particle.alpha * (0.78 + Math.sin(time * 0.003 * particle.twinkle + i) * 0.14);
+        ctx.fillStyle = particle.color;
+        ctx.shadowColor = particle.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(px, py, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = color;
+      ctx.font = "700 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y - 4);
+      ctx.fillStyle = "#d6e7f4";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(subLabel, x, y + 16);
+      ctx.restore();
+    }
+
+    function drawConnectors(time) {
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+
+      for (const household of households) {
+        drawArc(household, eventGate, "rgba(255,210,95,0.16)", time, 0.25);
+      }
+
+      for (const heir of heirs) {
+        drawArc(eventGate, heir, "rgba(89,230,255,0.18)", time, -0.18);
+      }
+
+      drawArc({ x: eventGate.x, y: eventGate.y + 26 }, taxSink, "rgba(255,99,141,0.22)", time, 0.08);
+      ctx.restore();
+    }
+
+    function drawArc(from, to, color, time, bend) {
+      const midX = (from.x + to.x) / 2 + (to.y - from.y) * bend;
+      const midY = (from.y + to.y) / 2 - (to.x - from.x) * bend;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.setLineDash([6, 10]);
+      ctx.lineDashOffset = -time * 0.02;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo(midX, midY, to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function pointOnCurve(p0, p1, p2, t) {
+      const inv = 1 - t;
+      return {
+        x: inv * inv * p0.x + 2 * inv * t * p1.x + t * t * p2.x,
+        y: inv * inv * p0.y + 2 * inv * t * p1.y + t * t * p2.y
+      };
+    }
+
+    function updateParticles(dt) {
+      state.particles = state.particles.filter((particle) => {
+        particle.t += dt * particle.speed;
+        if (particle.t >= 1) {
+          if (particle.destinationId) {
+            depositStoredParticle(particle.destinationId, particle.color);
+          }
+          if (particle.kind === "tax") {
+            state.taxSinkGrowth = Math.min(16, state.taxSinkGrowth + 1.2);
+            state.taxSinkPulse = Math.min(10, state.taxSinkPulse + 1.4);
+          }
+          state.ripples.push({
+            x: particle.to.x,
+            y: particle.to.y,
+            r: 6,
+            alpha: 0.55,
+            color: particle.color
+          });
+          return false;
+        }
+        return true;
+      });
+
+      state.ripples = state.ripples.filter((ripple) => {
+        ripple.r += dt * 46;
+        ripple.alpha -= dt * 0.9;
+        return ripple.alpha > 0.02;
+      });
+
+      state.bursts = state.bursts.filter((burst) => {
+        burst.r += dt * 64;
+        burst.alpha -= dt * 1.1;
+        return burst.alpha > 0.02;
+      });
+
+      state.taxSinkGrowth = Math.max(0, state.taxSinkGrowth - dt * 2.2);
+      state.taxSinkPulse = Math.max(0, state.taxSinkPulse - dt * 3.6);
+      if (state.particles.length > 820) {
+        state.particles.splice(0, state.particles.length - 820);
+      }
+    }
+
+    function drawParticles() {
+      for (const particle of state.particles) {
+        const control = {
+          x: particle.via.x + particle.drift,
+          y: particle.via.y + particle.drift * 0.12
+        };
+        const position = pointOnCurve(particle.from, control, particle.to, particle.t);
+        const alpha = particle.alpha * (1 - Math.abs(particle.t - 0.5) * 0.6);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = particle.color;
+        ctx.shadowColor = particle.color;
+        ctx.shadowBlur = particle.kind === "tax" ? 16 : 12;
+        ctx.beginPath();
+        ctx.arc(position.x, position.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ripple of state.ripples) {
+        ctx.save();
+        ctx.globalAlpha = ripple.alpha;
+        ctx.strokeStyle = ripple.color;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = ripple.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(ripple.x, ripple.y, ripple.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const burst of state.bursts) {
+        ctx.save();
+        ctx.globalAlpha = burst.alpha;
+        ctx.strokeStyle = burst.color;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = burst.color;
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, burst.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawFooterLabel() {
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("公的統計をもとにした説明用モデル", 18, 746);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(148,171,192,0.8)";
+      ctx.fillText("not direct observed flow", 412, 746);
+      ctx.restore();
+    }
+
+    function updateUi() {
+      state.displayDormant = lerp(state.displayDormant, state.dormant, 0.08);
+      state.displayTransferred = lerp(state.displayTransferred, state.transferred, 0.08);
+      state.displayTax = lerp(state.displayTax, state.tax, 0.08);
+
+      ui.headlineDormant.textContent = formatTrillion(state.displayDormant);
+      ui.initialPool.textContent = formatTrillion(state.initialPool);
+      ui.transferredValue.textContent = formatTrillion(state.displayTransferred);
+      ui.taxValue.textContent = formatTrillion(state.displayTax);
+      ui.eventCount.textContent = `${state.events}件`;
+      const messageVisible = state.elapsed >= state.messageStartAt;
+      ui.endingMessage.classList.toggle("visible", messageVisible);
+      ui.hud.classList.toggle("message-focus", messageVisible);
+      ui.messageGlow.classList.toggle("visible", messageVisible);
+    }
+
+    function resetSimulation() {
+      state.dormant = state.initialPool;
+      state.transferred = 0;
+      state.tax = 0;
+      state.events = 0;
+      state.emittedHouseholds = new Set();
+      state.elapsed = 0;
+      state.nextEventAt = 0.35;
+      state.displayDormant = state.initialPool;
+      state.displayTransferred = 0;
+      state.displayTax = 0;
+      state.taxSinkGrowth = 0;
+      state.taxSinkPulse = 0;
+      initializeNodeParticles();
+      state.particles = [];
+      state.ripples = [];
+      state.bursts = [];
+      state.logs = [];
+      ui.logItems.innerHTML = "";
+      ui.endingMessage.classList.remove("visible");
+      ui.hud.classList.remove("message-focus");
+      ui.messageGlow.classList.remove("visible");
+      triggerEvent();
+      state.elapsed = 0;
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    resetSimulation();
+
+    let lastTime = performance.now();
+
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      state.elapsed += dt;
+
+      if (state.elapsed >= state.cycleDuration) {
+        resetSimulation();
+      }
+
+      if (state.elapsed >= state.nextEventAt) {
+        triggerEvent();
+      }
+
+      updateParticles(dt);
+      updateStoredParticles(dt);
+      updateUi();
+
+      ctx.clearRect(0, 0, designWidth, designHeight);
+      drawBackgroundGrid(now);
+      withFlowTransform(() => {
+        drawConnectors(now);
+        drawLaneLabels();
+        drawNodes(now);
+        drawParticles();
+      });
+      drawFooterLabel();
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
